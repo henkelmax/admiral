@@ -67,8 +67,9 @@ public class MinecraftPermissionHandler<S extends PermissionSetSupplier> extends
         }
 
         @Override
-        public MapCodec<PermissionSetCheck> codec() {
-            return MapCodec.unit(this);
+        public MapCodec<? extends PermissionCheck> codec() {
+            // This is only used for the command report. As we don't want to have loader specific registration code, this is the cleanest way of doing this at the moment.
+            return PermissionCheck.AlwaysPass.MAP_CODEC;
         }
     }
 
