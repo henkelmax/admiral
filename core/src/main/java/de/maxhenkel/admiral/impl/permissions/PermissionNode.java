@@ -1,10 +1,6 @@
 package de.maxhenkel.admiral.impl.permissions;
 
-import de.maxhenkel.admiral.permissions.PermissionManager;
-
-import javax.annotation.Nullable;
-
-public class PermissionNode<S> implements Permission<S> {
+public class PermissionNode implements Permission {
 
     protected String permission;
 
@@ -16,12 +12,4 @@ public class PermissionNode<S> implements Permission<S> {
         return permission;
     }
 
-
-    @Override
-    public boolean hasPermission(S source, @Nullable PermissionManager<S> permissionManager) {
-        if (permissionManager == null) {
-            return true;
-        }
-        return permissionManager.hasPermission(source, permission);
-    }
 }

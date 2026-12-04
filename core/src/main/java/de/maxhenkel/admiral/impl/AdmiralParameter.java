@@ -96,62 +96,27 @@ public class AdmiralParameter<S, C, A, T> {
     }
 
     @Nullable
-    private A getMin() {
-        String value = null;
+    private String getMin() {
         MinMax minMax = parameter.getDeclaredAnnotation(MinMax.class);
-        Min min = parameter.getDeclaredAnnotation(Min.class);
         if (minMax != null) {
-            value = minMax.min();
-        } else if (min != null) {
-            value = min.value();
+            return minMax.min();
         }
-        if (value == null) {
-            return null;
+        Min min = parameter.getDeclaredAnnotation(Min.class);
+        if (min != null) {
+            return min.value();
         }
-        return parseString(value, argumentType.getArgumentTypeClass());
+        return null;
     }
 
     @Nullable
-    private A getMax() {
-        String value = null;
+    private String getMax() {
         MinMax minMax = parameter.getDeclaredAnnotation(MinMax.class);
-        Max max = parameter.getDeclaredAnnotation(Max.class);
         if (minMax != null) {
-            value = minMax.max();
-        } else if (max != null) {
-            value = max.value();
+            return minMax.max();
         }
-        if (value == null) {
-            return null;
-        }
-        return parseString(value, argumentType.getArgumentTypeClass());
-    }
-
-    private static <A> A parseString(String value, Class<A> clazz) {
-        if (Byte.class.isAssignableFrom(clazz)) {
-            return (A) (Byte) Byte.parseByte(value);
-        } else if (byte.class.isAssignableFrom(clazz)) {
-            return (A) (Byte) Byte.parseByte(value);
-        } else if (Short.class.isAssignableFrom(clazz)) {
-            return (A) (Short) Short.parseShort(value);
-        } else if (short.class.isAssignableFrom(clazz)) {
-            return (A) (Short) Short.parseShort(value);
-        } else if (Integer.class.isAssignableFrom(clazz)) {
-            return (A) (Integer) Integer.parseInt(value);
-        } else if (int.class.isAssignableFrom(clazz)) {
-            return (A) (Integer) Integer.parseInt(value);
-        } else if (Long.class.isAssignableFrom(clazz)) {
-            return (A) (Long) Long.parseLong(value);
-        } else if (long.class.isAssignableFrom(clazz)) {
-            return (A) (Long) Long.parseLong(value);
-        } else if (Float.class.isAssignableFrom(clazz)) {
-            return (A) (Float) Float.parseFloat(value);
-        } else if (float.class.isAssignableFrom(clazz)) {
-            return (A) (Float) Float.parseFloat(value);
-        } else if (Double.class.isAssignableFrom(clazz)) {
-            return (A) (Double) Double.parseDouble(value);
-        } else if (double.class.isAssignableFrom(clazz)) {
-            return (A) (Double) Double.parseDouble(value);
+        Max max = parameter.getDeclaredAnnotation(Max.class);
+        if (max != null) {
+            return max.value();
         }
         return null;
     }

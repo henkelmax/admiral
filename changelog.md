@@ -1,1 +1,3 @@
-- Updated to 26.3
+- Updated to 26.4
+- Added `@RequiresMinecraftPermission` for Minecraft permissions
+- Fixed unbounded `double` and `float` arguments not accepting negative values

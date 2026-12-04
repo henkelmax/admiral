@@ -57,7 +57,7 @@ public class ArgumentTypeRegistryImpl implements ArgumentTypeRegistry {
         }, Integer.class, int.class);
         register((RangedArgumentTypeSupplier<?, ?, Double>) (min, max) -> {
             if (min == null) {
-                min = Double.MIN_VALUE;
+                min = -Double.MAX_VALUE;
             }
             if (max == null) {
                 max = Double.MAX_VALUE;
@@ -66,7 +66,7 @@ public class ArgumentTypeRegistryImpl implements ArgumentTypeRegistry {
         }, Double.class, double.class);
         register((RangedArgumentTypeSupplier<?, ?, Float>) (min, max) -> {
             if (min == null) {
-                min = Float.MIN_VALUE;
+                min = -Float.MAX_VALUE;
             }
             if (max == null) {
                 max = Float.MAX_VALUE;

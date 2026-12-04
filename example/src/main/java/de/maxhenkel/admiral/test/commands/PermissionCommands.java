@@ -4,6 +4,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.annotations.OptionalArgument;
+import de.maxhenkel.admiral.annotations.RequiresMinecraftPermission;
 import de.maxhenkel.admiral.annotations.RequiresPermission;
 import de.maxhenkel.admiral.annotations.RequiresPermissionLevel;
 import de.maxhenkel.admiral.test.AdmiralMod;
@@ -40,6 +41,12 @@ public class PermissionCommands {
     @RequiresPermissionLevel(0)
     public void perm5(CommandContext<CommandSourceStack> context, @OptionalArgument int test) throws CommandSyntaxException {
         AdmiralMod.LOGGER.info("perm5: {}", test);
+    }
+
+    @Command("perm6")
+    @RequiresMinecraftPermission("admiral:test")
+    public void perm6(CommandContext<CommandSourceStack> context, @OptionalArgument int test) throws CommandSyntaxException {
+        AdmiralMod.LOGGER.info("perm6: {}", test);
     }
 
     @Command("test1")

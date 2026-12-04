@@ -1,5 +1,6 @@
 package de.maxhenkel.admiral.impl;
 
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -7,8 +8,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.impl.permissions.Permission;
-import de.maxhenkel.admiral.impl.permissions.PermissionAnnotationUtil;
-import de.maxhenkel.admiral.permissions.PermissionManager;
+import de.maxhenkel.admiral.impl.permissions.PermissionChecker;
+import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 
 import javax.annotation.Nullable;
 import java.lang.reflect.Method;
@@ -16,8 +17,10 @@ import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public class AdmiralMethod<S, C> {
 
@@ -25,7 +28,7 @@ public class AdmiralMethod<S, C> {
     private final Method method;
     private List<MethodParameter<S, C, ?, ?>> parameters;
     private List<Command> commands;
-    private List<Permission<S>> requiredPermissions;
+    private List<Permission> requiredPermissions;
 
     public AdmiralMethod(AdmiralClass<S, C> admiralClass, Method method) {
         this.admiralClass = admiralClass;
@@ -38,7 +41,7 @@ public class AdmiralMethod<S, C> {
     public List<WrappedArgumentBuilder<S>> register() {
         parameters = collectParameters();
         commands = Arrays.asList(method.getDeclaredAnnotationsByType(Command.class));
-        requiredPermissions = PermissionAnnotationUtil.getPermissions(method);
+        requiredPermissions = getAdmiral().getPermissionHandler().getPermissions(method);
 
         List<WrappedArgumentBuilder<S>> nodes = new ArrayList<>();
 
@@ -101,33 +104,37 @@ public class AdmiralMethod<S, C> {
         builder.executes(this::onExecute);
     }
 
-    private void permission(List<String> path, ArgumentBuilder<S, ?> builder) {
+    private void permission(@Nullable List<String> path, ArgumentBuilder<S, ?> builder) {
+        Predicate<PermissionChecker> methodCheck;
         if (path == null) {
-            builder.requires(source -> {
-                @Nullable PermissionManager<S> permissionManager = getAdmiral().getPermissionManager();
-                if (!admiralClass.checkClassPermissions(source, permissionManager)) {
-                    return false;
-                }
-                return requiredPermissions.stream().allMatch(p -> p.hasPermission(source, permissionManager));
-            });
+            methodCheck = checker -> hasAll(checker, requiredPermissions);
+        } else {
+            List<List<Permission>> perms = getAllRequiredPermissions(path);
+            perms.add(requiredPermissions);
+            methodCheck = checker -> perms.stream().anyMatch(permissions -> hasAll(checker, permissions));
+        }
+        List<Permission> classPermissions = admiralClass.getRequiredPermissions();
+        if (classPermissions.isEmpty() && requiredPermissions.isEmpty()) {
             return;
         }
-        List<List<Permission<S>>> perms = getAllRequiredPermissions(path);
-        perms.add(requiredPermissions);
-        builder.requires(source -> {
-            @Nullable PermissionManager<S> permissionManager = getAdmiral().getPermissionManager();
-            if (!admiralClass.checkClassPermissions(source, permissionManager)) {
-                return false;
-            }
-            return perms.stream().anyMatch(permissions -> permissions.stream().allMatch(p -> p.hasPermission(source, permissionManager)));
-        });
+        builder.requires(getAdmiral().getPermissionHandler().createRequirement(checker -> hasAll(checker, classPermissions) && methodCheck.test(checker)));
     }
 
-    private List<List<Permission<S>>> getAllRequiredPermissions(List<String> path) {
+    private static boolean hasAll(PermissionChecker checker, List<Permission> permissions) {
+        return permissions.stream().allMatch(checker::hasPermission);
+    }
+
+    private List<List<Permission>> getAllRequiredPermissions(List<String> path) {
         return admiralClass.getPermissions().computeIfAbsent(String.join("/", path), k -> new ArrayList<>());
     }
 
     private int onExecute(CommandContext<S> context) throws CommandSyntaxException {
+        PermissionHandler<S> permissionHandler = getAdmiral().getPermissionHandler();
+        if (!Stream.concat(admiralClass.getRequiredPermissions().stream(), requiredPermissions.stream()).allMatch(p -> permissionHandler.canExecute(context.getSource(), p))) {
+            StringReader input = new StringReader(context.getInput());
+            input.setCursor(input.getTotalLength());
+            throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().createWithContext(input);
+        }
         try {
             Object[] args = new Object[parameters.size()];
             for (int i = 0; i < parameters.size(); i++) {

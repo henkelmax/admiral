@@ -10,14 +10,12 @@ import de.maxhenkel.admiral.argumenttype.ArgumentTypeSupplier;
 import de.maxhenkel.admiral.argumenttype.RangedArgumentTypeSupplier;
 
 import javax.annotation.Nullable;
-import java.lang.reflect.Method;
 
 public class AdmiralArgumentType<S, C, A, T> {
 
     private AdmiralParameter<S, C, A, T> admiralParameter;
     private Class<T> parameterClass;
     private ArgumentTypeSupplier<S, C, A> argumentType;
-    private Class<A> argumentTypeClass;
     @Nullable
     private ArgumentTypeConverter<S, A, T> converter;
 
@@ -35,7 +33,6 @@ public class AdmiralArgumentType<S, C, A, T> {
         argumentType.admiralParameter = admiralParameter;
         argumentType.parameterClass = parameterClass;
         argumentType.argumentType = argumentTypeSupplier;
-        argumentType.argumentTypeClass = getArgumentTypeClass(argumentType.argumentType.get(admiralParameter.getAdmiral().getCommandBuildContext()));
         argumentType.converter = registry.getConverter(parameterClass);
         return argumentType;
     }
@@ -44,19 +41,32 @@ public class AdmiralArgumentType<S, C, A, T> {
         return parameterClass;
     }
 
-    public Class<A> getArgumentTypeClass() {
-        return argumentTypeClass;
-    }
-
     public AdmiralImpl<S, C> getAdmiral() {
         return admiralParameter.getAdmiral();
     }
 
-    public ArgumentType<A> getArgumentType(@Nullable A min, @Nullable A max) {
+    public ArgumentType<A> getArgumentType(@Nullable String min, @Nullable String max) {
         if (argumentType instanceof RangedArgumentTypeSupplier) {
-            return ((RangedArgumentTypeSupplier<S, C, A>) argumentType).getRanged(getAdmiral().getCommandBuildContext(), min, max);
+            return ((RangedArgumentTypeSupplier<S, C, A>) argumentType).getRanged(getAdmiral().getCommandBuildContext(), parseBound(min), parseBound(max));
         }
         return argumentType.get(getAdmiral().getCommandBuildContext());
+    }
+
+    @Nullable
+    private A parseBound(@Nullable String bound) {
+        if (bound == null) {
+            return null;
+        }
+        StringReader reader = new StringReader(bound);
+        try {
+            A value = argumentType.get(getAdmiral().getCommandBuildContext()).parse(reader);
+            if (reader.canRead()) {
+                throw new IllegalArgumentException(String.format("Invalid bound '%s' for %s", bound, parameterClass.getSimpleName()));
+            }
+            return value;
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException(String.format("Invalid bound '%s' for %s", bound, parameterClass.getSimpleName()), e);
+        }
     }
 
     public SuggestionProvider<S> getSuggestionProvider() {
@@ -84,16 +94,6 @@ public class AdmiralArgumentType<S, C, A, T> {
         if (type == char.class) return '\u0000';
         if (type == boolean.class) return false;
         throw new IllegalStateException(String.format("Could not find default value for %s", type.getSimpleName()));
-    }
-
-    public static <T extends ArgumentType<A>, A> Class<A> getArgumentTypeClass(T argumentType) {
-        try {
-            Method parse = argumentType.getClass().getMethod("parse", StringReader.class);
-            parse.setAccessible(true);
-            return (Class<A>) parse.getReturnType();
-        } catch (NoSuchMethodException e) {
-            throw new RuntimeException(e);
-        }
     }
 
 }

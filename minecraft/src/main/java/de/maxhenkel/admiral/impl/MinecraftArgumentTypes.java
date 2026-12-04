@@ -5,13 +5,10 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import de.maxhenkel.admiral.arguments.*;
 import de.maxhenkel.admiral.argumenttype.ArgumentTypeSupplier;
-import de.maxhenkel.admiral.argumenttype.ContextArgumentTypeSupplier;
 import de.maxhenkel.admiral.argumenttype.RangedArgumentTypeSupplier;
 import de.maxhenkel.admiral.argumenttype.RawArgumentTypeConverter;
 import de.maxhenkel.admiral.impl.arguments.ReferenceBase;
 import de.maxhenkel.admiral.impl.arguments.ResourceOrTagBase;
-import de.maxhenkel.admiral.impl.arguments.ResourceOrTagKeyBase;
-import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.predicates.MinMaxBounds;
 import net.minecraft.commands.CommandBuildContext;
@@ -32,7 +29,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTestInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -48,12 +44,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.SlotRange;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
@@ -63,8 +61,9 @@ import net.minecraft.world.scores.TeamColor;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraft.world.waypoints.WaypointTransmitter;
 
-import java.util.Collection;
+import javax.annotation.Nullable;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -81,15 +80,19 @@ public class MinecraftArgumentTypes {
     }
 
     private static void registerInternal(ArgumentTypeRegistryImpl argumentRegistry) {
+        // Replace primitive types with Minecrafts types, as Minecraft now wraps them
+        argumentRegistry.register(String.class, StringArgument::string);
+        argumentRegistry.register(GreedyString.class, StringArgument::greedyString, (context, value) -> new GreedyString(value));
+        argumentRegistry.register(Word.class, StringArgument::word, (context, value) -> new Word(value));
+        argumentRegistry.register((RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Long>) (min, max) -> new LongArgument(bounds(min, max)).toBrigadier(), Long.class, long.class);
+        argumentRegistry.register((RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Integer>) (min, max) -> new IntegerArgument(bounds(min, max)).toBrigadier(), Integer.class, int.class);
+        argumentRegistry.register((RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Double>) (min, max) -> new DoubleArgument(bounds(min, max)).toBrigadier(), Double.class, double.class);
+        argumentRegistry.register((RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Float>) (min, max) -> new FloatArgument(bounds(min, max)).toBrigadier(), Float.class, float.class);
+        argumentRegistry.register(BooleanArgument::bool, Boolean.class, boolean.class);
+
         // net.minecraft.commands.arguments.blocks
-        argumentRegistry.register(
-                BlockPredicateArgument.Result.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, BlockPredicateArgument.Result>) ctx -> ctx == null ? null : BlockPredicateArgument.blockPredicate(ctx)
-        );
-        argumentRegistry.register(
-                BlockInput.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, BlockInput>) ctx -> ctx == null ? null : BlockStateArgument.block(ctx)
-        );
+        argumentRegistry.register(BlockPredicateArgument.Result.class, BlockPredicateArgument::blockPredicate);
+        argumentRegistry.register(BlockInput.class, BlockStateArgument::block);
 
         // net.minecraft.commands.arguments.coordinates
         argumentRegistry.<CommandSourceStack, CommandBuildContext, Coordinates, BlockPos>register(BlockPos.class, BlockPosArgument::blockPos, (context, value) -> value.getBlockPos(context.getSource()));
@@ -124,24 +127,15 @@ public class MinecraftArgumentTypes {
                 return FunctionCommand.SUGGEST_FUNCTION;
             }
         });
-        argumentRegistry.register(
-                ItemInput.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ItemInput>) ctx -> ctx == null ? null : ItemArgument.item(ctx)
-        );
-        argumentRegistry.register(
-                ItemPredicateArgument.Result.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ItemPredicateArgument.Result>) ctx -> ctx == null ? null : ItemPredicateArgument.itemPredicate(ctx)
-        );
+        argumentRegistry.register(ItemInput.class, ItemArgument::item);
+        argumentRegistry.register(ItemPredicateArgument.Result.class, ItemPredicateArgument::itemPredicate);
 
         // net.minecraft.commands.arguments
         argumentRegistry.register(AngleArgument.SingleAngle.class, AngleArgument::angle);
         argumentRegistry.register(TeamColor.class, TeamColorArgument::teamColor);
-        argumentRegistry.register(
-                Component.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Component>) ctx -> ctx == null ? null : ComponentArgument.textComponent(ctx)
-        );
+        argumentRegistry.register(Component.class, ComponentArgument::textComponent);
         argumentRegistry.register(CompoundTag.class, CompoundTagArgument::compoundTag);
-        argumentRegistry.<CommandSourceStack, CommandBuildContext, Identifier, ServerLevel>register(
+        argumentRegistry.<CommandSourceStack, CommandBuildContext, ResourceKey<Level>, ServerLevel>register(
                 ServerLevel.class,
                 DimensionArgument::dimension,
                 (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : DimensionArgument.getDimension(context, name)
@@ -169,90 +163,80 @@ public class MinecraftArgumentTypes {
         );
         argumentRegistry.register(ObjectiveCriteria.class, ObjectiveCriteriaArgument::criteria);
         argumentRegistry.register(OperationArgument.Operation.class, OperationArgument::operation);
-        argumentRegistry.register(
-                ParticleOptions.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ParticleOptions>) ctx -> ctx == null ? null : ParticleArgument.particle(ctx)
-        );
+        argumentRegistry.register(ParticleOptions.class, ParticleArgument::particle);
         argumentRegistry.<CommandSourceStack, CommandBuildContext, MinMaxBounds.Ints, MinMaxBounds.Ints>register(MinMaxBounds.Ints.class, RangeArgument::intRange, (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : RangeArgument.Ints.getRange(context, name));
         argumentRegistry.<CommandSourceStack, CommandBuildContext, MinMaxBounds.Doubles, MinMaxBounds.Doubles>register(MinMaxBounds.Doubles.class, RangeArgument::floatRange, (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : RangeArgument.Floats.getRange(context, name));
         registerResourceReference(argumentRegistry, AttributeReference.class, () -> Registries.ATTRIBUTE, (ctx, name) -> new AttributeReference(ResourceArgument.getAttribute(ctx, name)));
         registerResourceReference(argumentRegistry, EntityReference.class, () -> Registries.ENTITY_TYPE, (ctx, name) -> new EntityReference(ResourceArgument.getResource(ctx, name, Registries.ENTITY_TYPE)));
         registerResourceReference(argumentRegistry, SummonableEntityReference.class, () -> Registries.ENTITY_TYPE, (ctx, name) -> new SummonableEntityReference(ResourceArgument.getSummonableEntityType(ctx, name)));
-        registerResourceReference(argumentRegistry, MobEffectReference.class, () -> Registries.MOB_EFFECT, (ctx, name) -> new MobEffectReference(ResourceArgument.getMobEffect(ctx, name)));
+        registerResourceReference(argumentRegistry, MobEffectReference.class, () -> Registries.MOB_EFFECT, (ctx, name) -> new MobEffectReference(ResourceArgument.getResource(ctx, name, Registries.MOB_EFFECT)));
         registerResourceReference(argumentRegistry, EnchantmentReference.class, () -> Registries.ENCHANTMENT, (ctx, name) -> new EnchantmentReference(ResourceArgument.getEnchantment(ctx, name)));
-        registerResourceKeyReference(argumentRegistry, StructureReference.class, () -> Registries.STRUCTURE, (ctx, name) -> new StructureReference(ResourceKeyArgument.getStructure(ctx, name)));
-        registerResourceKeyReference(argumentRegistry, StructureTemplatePoolReference.class, () -> Registries.TEMPLATE_POOL, (ctx, name) -> new StructureTemplatePoolReference(ResourceKeyArgument.getStructureTemplatePool(ctx, name)));
+        registerResourceReference(argumentRegistry, StructureReference.class, () -> Registries.STRUCTURE, (ctx, name) -> new StructureReference(ResourceArgument.getStructure(ctx, name)));
+        registerResourceReference(argumentRegistry, StructureTemplatePoolReference.class, () -> Registries.TEMPLATE_POOL, (ctx, name) -> new StructureTemplatePoolReference(ResourceArgument.getStructureTemplatePool(ctx, name)));
         argumentRegistry.register(
                 AdvancementHolder.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Advancement>) ctx -> (ArgumentType) ResourceKeyArgument.key(Registries.ADVANCEMENT),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceKeyArgument.getAdvancement(context, name)
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Holder.Reference<?>>) () -> ResourceArgument.resource(Registries.ADVANCEMENT),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : AdvancementHolder.wrap(ResourceArgument.getAdvancement(context, name))
         );
         argumentRegistry.register(
                 RecipeHolder.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Advancement>) ctx -> (ArgumentType) ResourceKeyArgument.key(Registries.RECIPE),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceKeyArgument.getRecipe(context, name)
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Holder.Reference<?>>) () -> ResourceArgument.resource(Registries.RECIPE),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceArgument.getLearnableRecipe(context, name)
         );
         argumentRegistry.register(
                 LootTable.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Advancement>) ctx -> (ArgumentType) ResourceOrIdArgument.lootTable(ctx),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceOrIdArgument.getLootTable(context, name).value()
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ValidationWrapper<LootTable>>) () -> LootTableArgument.lootTable(LootContextParamSets.ALL_PARAMS),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : LootTableArgument.getLootTable(context, name).validateAndGet(LootContextParamSets.ALL_PARAMS).value()
         );
         argumentRegistry.register(
                 LootItemFunction.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Advancement>) ctx -> (ArgumentType) ResourceOrIdArgument.lootModifier(ctx),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceOrIdArgument.getLootModifier(context, name).value()
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ValidationWrapper<LootItemFunction>>) () -> LootModifierArgument.lootModifier(LootContextParamSets.ALL_PARAMS),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : LootModifierArgument.getLootModifier(context, name).validateAndGet(LootContextParamSets.ALL_PARAMS).value()
         );
         argumentRegistry.register(
                 LootItemCondition.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Advancement>) ctx -> (ArgumentType) ResourceOrIdArgument.lootPredicate(ctx),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceOrIdArgument.getLootPredicate(context, name).value()
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ValidationWrapper<LootItemCondition>>) () -> LootPredicateArgument.lootPredicate(LootContextParamSets.ALL_PARAMS),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : LootPredicateArgument.getLootPredicate(context, name).validateAndGet(LootContextParamSets.ALL_PARAMS).value()
         );
         argumentRegistry.register(
                 Dialog.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Dialog>) ctx -> (ArgumentType) ResourceOrIdArgument.dialog(ctx),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceOrIdArgument.getDialog(context, name).value()
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Holder<Dialog>>) DialogArgument::dialog,
+                (context, value) -> value.value()
         );
         argumentRegistry.register(
                 Feature.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Feature>) ctx -> (ArgumentType) ResourceOrIdArgument.feature(ctx),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : ResourceOrIdArgument.getFeature(context, name).value()
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Holder<Feature>>) FeatureArgument::feature,
+                (context, value) -> value.value()
         );
         registerResourceOrTag(argumentRegistry, BiomeResourceOrTag.class, () -> Registries.BIOME, (ctx, name) -> new BiomeResourceOrTag(ResourceOrTagArgument.getResourceOrTag(ctx, name, Registries.BIOME)));
         registerResourceOrTag(argumentRegistry, PoiTypeResourceOrTag.class, () -> Registries.POINT_OF_INTEREST_TYPE, (ctx, name) -> new PoiTypeResourceOrTag(ResourceOrTagArgument.getResourceOrTag(ctx, name, Registries.POINT_OF_INTEREST_TYPE)));
-        registerResourceOrTagKey(argumentRegistry, StructureResourceOrTagKey.class, () -> Registries.STRUCTURE, (ctx, name) -> new StructureResourceOrTagKey(ResourceOrTagKeyArgument.getResourceOrTagKey(ctx, name, Registries.STRUCTURE, DynamicExceptionTypes.ERROR_STRUCTURE_INVALID)));
+        registerResourceOrTag(argumentRegistry, StructureResourceOrTag.class, () -> Registries.STRUCTURE, (ctx, name) -> new StructureResourceOrTag(ResourceOrTagArgument.getResourceOrTag(ctx, name, Registries.STRUCTURE)));
         argumentRegistry.register(
                 GameTestInstances.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Collection<Holder.Reference<GameTestInstance>>>) ctx -> ctx == null ? null : ResourceSelectorArgument.resourceSelector(ctx, Registries.TEST_INSTANCE),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : new GameTestInstances(ResourceSelectorArgument.getSelectedResources(context, name))
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, ResourceSelectorArgument.Result<?>>) () -> ResourceSelectorArgument.resourceSelector(Registries.TEST_INSTANCE),
+                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : new GameTestInstances(ResourceSelectorArgument.getAndLookupSelectedResources(context, name))
         );
         argumentRegistry.register(DisplaySlot.class, ScoreboardSlotArgument::displaySlot);
         argumentRegistry.<CommandSourceStack, CommandBuildContext, ScoreHolderArgument.Result, ScoreHolder>register(ScoreHolder.class, ScoreHolderArgument::scoreHolder, (context, value) -> new ScoreHolder(value));
         argumentRegistry.<CommandSourceStack, CommandBuildContext, ScoreHolderArgument.Result, ScoreHolders>register(ScoreHolders.class, ScoreHolderArgument::scoreHolders, (context, value) -> new ScoreHolders(value));
         argumentRegistry.<CommandSourceStack, CommandBuildContext, Integer, Slot>register(Slot.class, SlotArgument::slot, (context, value) -> new Slot(value));
         argumentRegistry.register(SlotRange.class, SlotsArgument::slots);
-        argumentRegistry.register(
-                Style.class,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Style>) ctx -> ctx == null ? null : StyleArgument.style(ctx)
-        );
+        argumentRegistry.register(Style.class, StyleArgument::style);
         argumentRegistry.<CommandSourceStack, CommandBuildContext, String, Team>register(Team.class, TeamArgument::team, (context, value) -> new Team(value));
         argumentRegistry.register(Mirror.class, TemplateMirrorArgument::templateMirror);
         argumentRegistry.register(Rotation.class, TemplateRotationArgument::templateRotation);
-        argumentRegistry.register(Time.class, (RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Integer>) (min, max) -> TimeArgument.time(min == null ? 0 : min), (context, value) -> new Time(value));
+        argumentRegistry.register(Time.class, (RangedArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, Integer>) (min, max) -> new TimeArgument(bounds(min == null ? 0 : min, max)).toBrigadier(), (context, value) -> new Time(value));
         argumentRegistry.register(UUID.class, UuidArgument::uuid);
+    }
+
+    private static <T extends Comparable<T>> MinMaxBounds.Bounds<T> bounds(@Nullable T min, @Nullable T max) {
+        return new MinMaxBounds.Bounds<>(Optional.ofNullable(min), Optional.ofNullable(max));
     }
 
     private static <T extends ResourceOrTagBase<R>, R> void registerResourceOrTag(ArgumentTypeRegistryImpl argumentRegistry, Class<T> clazz, Supplier<ResourceKey<Registry<R>>> registrySupplier, CommandBiFunction<CommandContext<CommandSourceStack>, String, T> referenceSupplier) {
         argumentRegistry.register(
                 clazz,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) ctx -> (ArgumentType) ResourceOrTagArgument.resourceOrTag(ctx, registrySupplier.get()),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : referenceSupplier.apply(context, name)
-        );
-    }
-
-    private static <T extends ResourceOrTagKeyBase<R>, R> void registerResourceOrTagKey(ArgumentTypeRegistryImpl argumentRegistry, Class<T> clazz, Supplier<ResourceKey<Registry<R>>> registrySupplier, CommandBiFunction<CommandContext<CommandSourceStack>, String, T> referenceSupplier) {
-        argumentRegistry.register(
-                clazz,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) ctx -> (ArgumentType) ResourceOrTagKeyArgument.resourceOrTagKey(registrySupplier.get()),
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) () -> (ArgumentType) ResourceOrTagArgument.resourceOrTag(registrySupplier.get()),
                 (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : referenceSupplier.apply(context, name)
         );
     }
@@ -260,15 +244,7 @@ public class MinecraftArgumentTypes {
     private static <T extends ReferenceBase<R>, R> void registerResourceReference(ArgumentTypeRegistryImpl argumentRegistry, Class<T> clazz, Supplier<ResourceKey<Registry<R>>> registrySupplier, CommandBiFunction<CommandContext<CommandSourceStack>, String, T> referenceSupplier) {
         argumentRegistry.register(
                 clazz,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) ctx -> (ArgumentType) ResourceArgument.resource(ctx, registrySupplier.get()),
-                (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : referenceSupplier.apply(context, name)
-        );
-    }
-
-    private static <T extends ReferenceBase<R>, R> void registerResourceKeyReference(ArgumentTypeRegistryImpl argumentRegistry, Class<T> clazz, Supplier<ResourceKey<Registry<R>>> registrySupplier, CommandBiFunction<CommandContext<CommandSourceStack>, String, T> referenceSupplier) {
-        argumentRegistry.register(
-                clazz,
-                (ContextArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) ctx -> (ArgumentType) ResourceKeyArgument.key(registrySupplier.get()),
+                (ArgumentTypeSupplier<CommandSourceStack, CommandBuildContext, R>) () -> (ArgumentType) ResourceArgument.resource(registrySupplier.get()),
                 (RawArgumentTypeConverter) (context, name, value) -> value == null ? null : referenceSupplier.apply(context, name)
         );
     }

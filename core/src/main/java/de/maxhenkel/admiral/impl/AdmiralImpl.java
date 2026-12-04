@@ -2,7 +2,7 @@ package de.maxhenkel.admiral.impl;
 
 import com.mojang.brigadier.CommandDispatcher;
 import de.maxhenkel.admiral.Admiral;
-import de.maxhenkel.admiral.permissions.PermissionManager;
+import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 
 import javax.annotation.Nullable;
 
@@ -12,8 +12,7 @@ public class AdmiralImpl<S, C> extends Admiral<S, C> {
     private CommandDispatcher<S> dispatcher;
     @Nullable
     private C commandBuildContext;
-    @Nullable
-    private PermissionManager<S> permissionManager;
+    private PermissionHandler<S> permissionHandler;
 
     protected AdmiralImpl() {
 
@@ -36,9 +35,8 @@ public class AdmiralImpl<S, C> extends Admiral<S, C> {
         return commandBuildContext;
     }
 
-    @Nullable
-    public PermissionManager<S> getPermissionManager() {
-        return permissionManager;
+    public PermissionHandler<S> getPermissionHandler() {
+        return permissionHandler;
     }
 
     public static class Builder<S, C> extends Admiral.Builder<S, C> {
@@ -53,12 +51,16 @@ public class AdmiralImpl<S, C> extends Admiral<S, C> {
             admiral.argumentRegistry = argumentRegistry;
             admiral.dispatcher = dispatcher;
             admiral.commandBuildContext = commandBuildContext;
-            admiral.permissionManager = permissionManager;
+            admiral.permissionHandler = createPermissionHandler();
             for (Class<?> c : classes) {
                 AdmiralClass<S, C> admiralClass = new AdmiralClass<>(admiral, c);
                 admiralClass.register();
             }
             return admiral;
+        }
+
+        protected PermissionHandler<S> createPermissionHandler() {
+            return new PermissionHandler<>(permissionManager);
         }
     }
 

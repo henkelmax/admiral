@@ -110,11 +110,23 @@ public class MyCommands {
      * Is executed when the command "/example permission test" is executed.
      * This command can only be executed by players with the permission node "admiral.test.perm1".
      * You need to set a permission manager in the Admiral builder for this to work.
+     * Note that @RequiresPermission will show the command to users without the permission, they just won't be able to execute it.
      */
     @Command({"permission", "test"})
     @RequiresPermission("admiral.test.perm1")
     public void permission() {
         System.out.println("This command can only be executed by players with the permission 'admiral.test.perm1'");
+    }
+
+    /*
+     * Is executed when the command "/example minecraftpermission" is executed.
+     * Uses Minecrafts permissions, meaning it won't get shown to players that don't have the "admiral:test" permission.
+     * Note that this permission needs to be granted by a permission mod.
+     */
+    @Command("minecraftpermission")
+    @RequiresMinecraftPermission("admiral:test")
+    public void minecraftPermission() {
+        System.out.println("This command can only be executed by players with the Minecraft permission 'admiral:test'");
     }
 }
 ```
@@ -174,16 +186,16 @@ dependencies {
 
 ### Core
 
-| Class                     | Argument Type                      | Comment                    |
-|---------------------------|------------------------------------|----------------------------|
-| `String`                  | `StringArgumentType::string`       |                            |
-| `GreedyString`            | `StringArgumentType::greedyString` |                            |
-| `Word`                    | `StringArgumentType::word`         |                            |
-| `Long` <br/> `long`       | `LongArgumentType::longArg`        | Can have `@Min` and `@Max` |
-| `Integer` <br/> `int`     | `IntegerArgumentType::integer`     | Can have `@Min` and `@Max` |
-| `Double` <br/> `double`   | `DoubleArgumentType::doubleArg`    | Can have `@Min` and `@Max` |
-| `Float` <br/> `float`     | `FloatArgumentType::floatArg`      | Can have `@Min` and `@Max` |
-| `Boolean` <br/> `boolean` | `BoolArgumentType::bool`           |                            |
+| Class                     | Argument Type (Core)               | Argument Type (Minecraft)      | Comment                    |
+|---------------------------|------------------------------------|--------------------------------|----------------------------|
+| `String`                  | `StringArgumentType::string`       | `StringArgument::string`       |                            |
+| `GreedyString`            | `StringArgumentType::greedyString` | `StringArgument::greedyString` |                            |
+| `Word`                    | `StringArgumentType::word`         | `StringArgument::word`         |                            |
+| `Long` <br/> `long`       | `LongArgumentType::longArg`        | `LongArgument::longArg`        | Can have `@Min` and `@Max` |
+| `Integer` <br/> `int`     | `IntegerArgumentType::integer`     | `IntegerArgument::integer`     | Can have `@Min` and `@Max` |
+| `Double` <br/> `double`   | `DoubleArgumentType::doubleArg`    | `DoubleArgument::doubleArg`    | Can have `@Min` and `@Max` |
+| `Float` <br/> `float`     | `FloatArgumentType::floatArg`      | `FloatArgument::floatArg`      | Can have `@Min` and `@Max` |
+| `Boolean` <br/> `boolean` | `BoolArgumentType::bool`           | `BooleanArgument::bool`        |                            |
 
 ### Minecraft
 
@@ -197,13 +209,13 @@ dependencies {
 | `OptionalPlayers`                | `EntityArgument::players`                    |                                        |
 | `WaypointTransmitter`            | `EntityArgument::entity`                     |                                        |
 | `DisplaySlot`                    | `ScoreboardSlotArgument::displaySlot`        |                                        |
-| `Style`                          | `ScoreboardSlotArgument::style`              |                                        |
+| `Style`                          | `StyleArgument::style`                       |                                        |
 | `ScoreHolder`                    | `ScoreHolderArgument::scoreHolder`           |                                        |
 | `ScoreHolders`                   | `ScoreHolderArgument::scoreHolders`          |                                        |
 | `Slot`                           | `SlotArgument::slot`                         |                                        |
 | `SlotRange`                      | `SlotsArgument::slots`                       |                                        |
 | `Team`                           | `TeamArgument::team`                         |                                        |
-| `Time`                           | `TimeArgument::time`                         | Can have `@Min`                        |
+| `Time`                           | `TimeArgument::time`                         | Can have `@Min` and `@Max`             |
 | `MinMaxBounds.Ints`              | `RangeArgument::intRange`                    |                                        |
 | `MinMaxBounds.Doubles`           | `RangeArgument::floatRange`                  |                                        |
 | `BlockPos`                       | `BlockPosArgument::blockPos`                 |                                        |
@@ -242,21 +254,21 @@ dependencies {
 | `ItemPredicateArgument.Result`   | `ItemPredicateArgument::itemPredicate`       |                                        |
 | `ServerLevel`                    | `DimensionArgument::dimension`               |                                        |
 | `Objective`                      | `ObjectiveArgument::objective`               |                                        |
-| `AttributeReference`             | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `EntityReference`                | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `SummonableEntityReference`      | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `MobEffectReference`             | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `EnchantmentReference`           | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `AdvancementHolder`              | `ResourceKeyArgument::id`                    |                                        |
-| `RecipeHolder`                   | `ResourceKeyArgument::id`                    |                                        |
-| `Feature`                        | `ResourceOrIdArgument::feature`              |                                        |
-| `StructureReference`             | `ResourceKeyArgument::key`                   |                                        |
-| `StructureTemplatePoolReference` | `ResourceKeyArgument::key`                   |                                        |
+| `AttributeReference`             | `ResourceArgument::resource`                 |                                        |
+| `EntityReference`                | `ResourceArgument::resource`                 |                                        |
+| `SummonableEntityReference`      | `ResourceArgument::resource`                 |                                        |
+| `MobEffectReference`             | `ResourceArgument::resource`                 |                                        |
+| `EnchantmentReference`           | `ResourceArgument::resource`                 |                                        |
+| `AdvancementHolder`              | `ResourceArgument::resource`                 |                                        |
+| `RecipeHolder`                   | `ResourceArgument::resource`                 |                                        |
+| `Feature`                        | `FeatureArgument::feature`                   |                                        |
+| `StructureReference`             | `ResourceArgument::resource`                 |                                        |
+| `StructureTemplatePoolReference` | `ResourceArgument::resource`                 |                                        |
 | `BiomeResourceOrTag`             | `ResourceOrTagArgument::resourceOrTag`       |                                        |
 | `PoiTypeResourceOrTag`           | `ResourceOrTagArgument::resourceOrTag`       |                                        |
-| `StructureResourceOrTagKey`      | `ResourceOrTagKeyArgument::resourceOrTagKey` |                                        |
-| `LootTable`                      | `ResourceOrIdArgument::lootTable`            |                                        |
-| `LootTableLootTable`             | `ResourceOrIdArgument::lootModifier`         |                                        |
-| `LootItemCondition`              | `ResourceOrIdArgument::lootPredicate`        |                                        |
-| `Dialog`                         | `ResourceOrIdArgument::dialog`               |                                        |
+| `StructureResourceOrTag`         | `ResourceOrTagArgument::resourceOrTag`       |                                        |
+| `LootTable`                      | `LootTableArgument::lootTable`               |                                        |
+| `LootItemFunction`               | `LootModifierArgument::lootModifier`         |                                        |
+| `LootItemCondition`              | `LootPredicateArgument::lootPredicate`       |                                        |
+| `Dialog`                         | `DialogArgument::dialog`                     |                                        |
 | `GameTestInstances`              | `ResourceSelectorArgument::resourceSelector` |                                        |

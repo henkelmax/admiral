@@ -2,12 +2,12 @@ package de.maxhenkel.admiral;
 
 import com.mojang.brigadier.CommandDispatcher;
 import de.maxhenkel.admiral.impl.*;
+import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 import net.minecraft.commands.CommandBuildContext;
 
 public class MinecraftAdmiral {
 
     static {
-        PermissionLevelManager.setPermissionLevelAccessor(new MinecraftPermissionLevelAccessor<>());
         MinecraftArgumentTypes.register();
         MinecraftLogging.useMinecraftLogger();
     }
@@ -31,6 +31,11 @@ public class MinecraftAdmiral {
 
         protected Builder(CommandDispatcher<S> dispatcher, CommandBuildContext commandBuildContext) {
             super(dispatcher, commandBuildContext);
+        }
+
+        @Override
+        protected PermissionHandler<S> createPermissionHandler() {
+            return new MinecraftPermissionHandler<>(permissionManager);
         }
 
     }

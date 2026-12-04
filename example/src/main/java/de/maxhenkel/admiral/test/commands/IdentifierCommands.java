@@ -3,7 +3,7 @@ package de.maxhenkel.admiral.test.commands;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.arguments.BiomeResourceOrTag;
 import de.maxhenkel.admiral.arguments.PoiTypeResourceOrTag;
-import de.maxhenkel.admiral.arguments.StructureResourceOrTagKey;
+import de.maxhenkel.admiral.arguments.StructureResourceOrTag;
 import de.maxhenkel.admiral.test.AdmiralMod;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.Identifier;
@@ -40,9 +40,9 @@ public class IdentifierCommands {
         AdmiralMod.LOGGER.info("poityperesourceortag: {}", value);
     }
 
-    @Command("structureresourceortagkey")
-    public void structureresourceortagkey(StructureResourceOrTagKey value) {
-        AdmiralMod.LOGGER.info("structureresourceortagkey: {}", value);
+    @Command("structureresourceortag")
+    public void structureresourceortag(StructureResourceOrTag value) {
+        AdmiralMod.LOGGER.info("structureresourceortag: {}", value);
     }
 
     @Command("loottable")

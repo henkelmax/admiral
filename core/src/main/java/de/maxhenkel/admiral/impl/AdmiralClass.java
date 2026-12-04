@@ -3,8 +3,6 @@ package de.maxhenkel.admiral.impl;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.impl.permissions.Permission;
-import de.maxhenkel.admiral.impl.permissions.PermissionAnnotationUtil;
-import de.maxhenkel.admiral.permissions.PermissionManager;
 
 import javax.annotation.Nullable;
 import java.lang.reflect.Constructor;
@@ -19,8 +17,8 @@ public class AdmiralClass<S, C> {
     private final Class<?> clazz;
     private Object instance;
     private List<Command> commands;
-    private List<Permission<S>> requiredPermissions;
-    private Map<String, List<List<Permission<S>>>> permissions;
+    private List<Permission> requiredPermissions;
+    private Map<String, List<List<Permission>>> permissions;
 
     public AdmiralClass(AdmiralImpl<S, C> admiral, Class<?> clazz) {
         this.admiral = admiral;
@@ -40,7 +38,7 @@ public class AdmiralClass<S, C> {
             throw new IllegalStateException(String.format("Class %s does not have a no-arguments constructor", clazz.getSimpleName()), e);
         }
         commands = Arrays.asList(clazz.getDeclaredAnnotationsByType(Command.class));
-        requiredPermissions = PermissionAnnotationUtil.getPermissions(clazz);
+        requiredPermissions = admiral.getPermissionHandler().getPermissions(clazz);
 
         HashSet<Method> allMethods = new HashSet<>(Arrays.asList(clazz.getDeclaredMethods()));
         allMethods.addAll(Arrays.asList(clazz.getMethods()));
@@ -106,12 +104,12 @@ public class AdmiralClass<S, C> {
         return admiral;
     }
 
-    public Map<String, List<List<Permission<S>>>> getPermissions() {
+    public Map<String, List<List<Permission>>> getPermissions() {
         return permissions;
     }
 
-    public boolean checkClassPermissions(S source, @Nullable PermissionManager<S> permissionManager) {
-        return requiredPermissions.stream().allMatch(permission -> permission.hasPermission(source, permissionManager));
+    public List<Permission> getRequiredPermissions() {
+        return requiredPermissions;
     }
 
     @Nullable
