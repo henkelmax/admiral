@@ -8,7 +8,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.impl.permissions.Permission;
-import de.maxhenkel.admiral.impl.permissions.PermissionChecker;
 import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 
 import javax.annotation.Nullable;
@@ -105,23 +104,23 @@ public class AdmiralMethod<S, C> {
     }
 
     private void permission(@Nullable List<String> path, ArgumentBuilder<S, ?> builder) {
-        Predicate<PermissionChecker> methodCheck;
+        Predicate<Predicate<Permission>> methodCheck;
         if (path == null) {
-            methodCheck = checker -> hasAll(checker, requiredPermissions);
+            methodCheck = hasPermission -> hasAll(hasPermission, requiredPermissions);
         } else {
             List<List<Permission>> perms = getAllRequiredPermissions(path);
             perms.add(requiredPermissions);
-            methodCheck = checker -> perms.stream().anyMatch(permissions -> hasAll(checker, permissions));
+            methodCheck = hasPermission -> perms.stream().anyMatch(permissions -> hasAll(hasPermission, permissions));
         }
         List<Permission> classPermissions = admiralClass.getRequiredPermissions();
         if (classPermissions.isEmpty() && requiredPermissions.isEmpty()) {
             return;
         }
-        builder.requires(getAdmiral().getPermissionHandler().createRequirement(checker -> hasAll(checker, classPermissions) && methodCheck.test(checker)));
+        builder.requires(getAdmiral().getPermissionHandler().createRequirement(hasPermission -> hasAll(hasPermission, classPermissions) && methodCheck.test(hasPermission)));
     }
 
-    private static boolean hasAll(PermissionChecker checker, List<Permission> permissions) {
-        return permissions.stream().allMatch(checker::hasPermission);
+    private static boolean hasAll(Predicate<Permission> hasPermission, List<Permission> permissions) {
+        return permissions.stream().allMatch(hasPermission);
     }
 
     private List<List<Permission>> getAllRequiredPermissions(List<String> path) {

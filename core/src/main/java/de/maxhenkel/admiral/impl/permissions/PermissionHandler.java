@@ -32,7 +32,7 @@ public class PermissionHandler<S> {
         return permissions;
     }
 
-    public Predicate<S> createRequirement(Predicate<PermissionChecker> permissionCheck) {
+    public Predicate<S> createRequirement(Predicate<Predicate<Permission>> permissionCheck) {
         return source -> permissionCheck.test(permission -> hasSourcePermission(source, permission));
     }
 

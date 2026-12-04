@@ -33,7 +33,7 @@ public class MinecraftPermissionHandler<S extends PermissionSetSupplier> extends
     }
 
     @Override
-    public Predicate<S> createRequirement(Predicate<PermissionChecker> permissionCheck) {
+    public Predicate<S> createRequirement(Predicate<Predicate<Permission>> permissionCheck) {
         PermissionSetCheck check = new PermissionSetCheck(permissionSet -> permissionCheck.test(permission -> hasPermission(permissionSet, permission)));
         return new PermissionProviderCheck<>(check);
     }
