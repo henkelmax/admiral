@@ -26,7 +26,8 @@ This project contains four different modules:
 
 ## Minecraft Versions
 
-- `26.3` (Branch [master](https://github.com/henkelmax/admiral/tree/master))
+- `26.4` (Branch [master](https://github.com/henkelmax/admiral/tree/master))
+- `26.3` (Branch [26.3](https://github.com/henkelmax/admiral/tree/26.3))
 - `26.2` (Branch [26.2](https://github.com/henkelmax/admiral/tree/26.2))
 - `26.1`, `26.1.1`, `26.1.2` (Branch [26.1](https://github.com/henkelmax/admiral/tree/26.1))
 - `1.21.11` (Branch [1.21.11](https://github.com/henkelmax/admiral/tree/1.21.11))
