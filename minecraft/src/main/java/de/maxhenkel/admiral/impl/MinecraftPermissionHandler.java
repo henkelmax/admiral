@@ -8,13 +8,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 
 import javax.annotation.Nullable;
 import java.lang.reflect.AnnotatedElement;
 import java.util.List;
 import java.util.function.Predicate;
 
-public class MinecraftPermissionHandler<S> extends PermissionHandler<S> {
+public class MinecraftPermissionHandler<S extends PermissionSetSupplier> extends PermissionHandler<S> {
 
     public MinecraftPermissionHandler(@Nullable PermissionManager<S> permissionManager) {
         super(permissionManager);
@@ -32,7 +33,7 @@ public class MinecraftPermissionHandler<S> extends PermissionHandler<S> {
     @Override
     public Predicate<S> createRequirement(Predicate<PermissionChecker> permissionCheck) {
         PermissionSetCheck check = new PermissionSetCheck(permissionSet -> permissionCheck.test(permission -> hasPermission(permissionSet, permission)));
-        return (Predicate<S>) (Predicate<?>) new PermissionProviderCheck<>(check);
+        return new PermissionProviderCheck<>(check);
     }
 
     @Override

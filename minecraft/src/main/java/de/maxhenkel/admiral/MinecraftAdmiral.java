@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import de.maxhenkel.admiral.impl.*;
 import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 
 public class MinecraftAdmiral {
 
@@ -20,14 +21,14 @@ public class MinecraftAdmiral {
      * @param <S>        the command source type
      * @return an admiral builder
      */
-    public static <S> Builder<S> builder(CommandDispatcher<S> dispatcher, CommandBuildContext commandBuildContext) {
+    public static <S extends PermissionSetSupplier> Builder<S> builder(CommandDispatcher<S> dispatcher, CommandBuildContext commandBuildContext) {
         return new Builder<>(dispatcher, commandBuildContext);
     }
 
     /**
      * @param <S> the command source type
      */
-    public static class Builder<S> extends AdmiralImpl.Builder<S, CommandBuildContext> {
+    public static class Builder<S extends PermissionSetSupplier> extends AdmiralImpl.Builder<S, CommandBuildContext> {
 
         protected Builder(CommandDispatcher<S> dispatcher, CommandBuildContext commandBuildContext) {
             super(dispatcher, commandBuildContext);
