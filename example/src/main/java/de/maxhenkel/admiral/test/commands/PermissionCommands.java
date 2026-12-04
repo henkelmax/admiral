@@ -49,6 +49,12 @@ public class PermissionCommands {
         AdmiralMod.LOGGER.info("perm6: {}", test);
     }
 
+    @Command("perm7")
+    @RequiresMinecraftPermission(value = "admiral:test", level = 2)
+    public void perm7(CommandContext<CommandSourceStack> context, @OptionalArgument int test) throws CommandSyntaxException {
+        AdmiralMod.LOGGER.info("perm7: {}", test);
+    }
+
     @Command("test1")
     @RequiresPermission("admiral.test.perm2")
     public void test2(CommandContext<CommandSourceStack> context, int test) throws CommandSyntaxException {

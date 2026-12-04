@@ -16,4 +16,9 @@ public @interface RequiresMinecraftPermission {
      */
     String value();
 
+    /**
+     * @return the fallback permission level if the user doesn't explicitly have this permission
+     */
+    int level() default -1;
+
 }

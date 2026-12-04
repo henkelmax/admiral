@@ -25,7 +25,9 @@ public class MinecraftPermissionHandler<S extends PermissionSetSupplier> extends
     public List<Permission> getPermissions(AnnotatedElement element) {
         List<Permission> permissions = super.getPermissions(element);
         for (RequiresMinecraftPermission requiredPermission : element.getDeclaredAnnotationsByType(RequiresMinecraftPermission.class)) {
-            permissions.add(new MinecraftPermission(net.minecraft.server.permissions.Permission.Atom.create(Identifier.parse(requiredPermission.value()))));
+            net.minecraft.server.permissions.Permission permission = net.minecraft.server.permissions.Permission.Atom.create(Identifier.parse(requiredPermission.value()));
+            net.minecraft.server.permissions.Permission fallbackPermission = requiredPermission.level() < 0 ? null : levelPermission(requiredPermission.level());
+            permissions.add(new MinecraftPermission(permission, fallbackPermission));
         }
         return permissions;
     }
@@ -47,10 +49,21 @@ public class MinecraftPermissionHandler<S extends PermissionSetSupplier> extends
     private static boolean hasPermission(PermissionSet permissionSet, Permission permission) {
         return switch (permission) {
             case PermissionNode ignored -> true;
-            case PermissionLevel level -> permissionSet.hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(net.minecraft.server.permissions.PermissionLevel.byId(level.getPermissionLevel())));
-            case MinecraftPermission minecraftPermission -> permissionSet.hasPermission(minecraftPermission.getPermission());
+            case PermissionLevel level -> permissionSet.hasPermission(levelPermission(level.getPermissionLevel()));
+            case MinecraftPermission minecraftPermission -> hasMinecraftPermission(permissionSet, minecraftPermission);
             default -> throw new IllegalArgumentException(String.format("Unsupported permission %s", permission.getClass().getSimpleName()));
         };
+    }
+
+    private static boolean hasMinecraftPermission(PermissionSet permissionSet, MinecraftPermission permission) {
+        if (permissionSet.hasPermission(permission.getPermission())) {
+            return true;
+        }
+        return permission.getFallbackPermission() != null && permissionSet.hasPermission(permission.getFallbackPermission());
+    }
+
+    private static net.minecraft.server.permissions.Permission levelPermission(int level) {
+        return new net.minecraft.server.permissions.Permission.HasCommandLevel(net.minecraft.server.permissions.PermissionLevel.byId(level));
     }
 
     private static class PermissionSetCheck implements PermissionCheck {
