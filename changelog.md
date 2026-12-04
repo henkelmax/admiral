@@ -1,3 +1,5 @@
 - Updated to 26.4
 - Added `@RequiresMinecraftPermission` for Minecraft permissions
+- Added `@RequiresFabricPermission` for Fabric API permissions
+- Commands can only have one permission annotation, method permissions override class permissions
 - Fixed unbounded `double` and `float` arguments not accepting negative values

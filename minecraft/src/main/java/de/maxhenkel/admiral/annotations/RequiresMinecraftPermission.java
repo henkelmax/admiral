@@ -7,7 +7,6 @@ import java.lang.annotation.*;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.METHOD})
-@Repeatable(MinecraftPermissions.class)
 @Documented
 public @interface RequiresMinecraftPermission {
 

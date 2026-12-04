@@ -71,6 +71,33 @@ public class PermissionLevelTest {
         }
     }
 
+    @Test
+    @DisplayName("Same path permission")
+    public void samePathPermission() throws CommandSyntaxException {
+        try (MockedStatic<SamePathCommands> staticMock = mockStatic(SamePathCommands.class)) {
+            assertThrowsExactly(CommandSyntaxException.class, () -> TestUtils.executeCommand("command", SamePathCommands.class, 0));
+            staticMock.verify(SamePathCommands::admin, never());
+
+            TestUtils.executeCommand("command 1", SamePathCommands.class, 0);
+            staticMock.verify(() -> SamePathCommands.info(1), times(1));
+
+            TestUtils.executeCommand("command", SamePathCommands.class, 2);
+            staticMock.verify(SamePathCommands::admin, times(1));
+        }
+    }
+
+    @Test
+    @DisplayName("Class literal permission")
+    public void classLiteralPermission() throws CommandSyntaxException {
+        try (MockedStatic<ClassLiteralCommands> staticMock = mockStatic(ClassLiteralCommands.class)) {
+            assertThrowsExactly(CommandSyntaxException.class, () -> TestUtils.executeCommand("command", ClassLiteralCommands.class, 0));
+            staticMock.verify(ClassLiteralCommands::command, never());
+
+            TestUtils.executeCommand("command", ClassLiteralCommands.class, 1);
+            staticMock.verify(ClassLiteralCommands::command, times(1));
+        }
+    }
+
     @RequiresPermissionLevel(1)
     private static class PermissionCommands {
         @RequiresPermissionLevel(2)
@@ -105,6 +132,28 @@ public class PermissionLevelTest {
 
         @Command("no_permission_annotation2")
         public static int noPermissionAnnotation2(int value) {
+            return 1;
+        }
+    }
+
+    private static class SamePathCommands {
+        @Command("command")
+        @RequiresPermissionLevel(2)
+        public static int admin() {
+            return 1;
+        }
+
+        @Command("command")
+        public static int info(int value) {
+            return 1;
+        }
+    }
+
+    @Command("command")
+    @RequiresPermissionLevel(1)
+    private static class ClassLiteralCommands {
+        @Command
+        public static int command() {
             return 1;
         }
     }

@@ -131,15 +131,29 @@ public class MyCommands {
 
     /*
      * Is executed when the command "/example minecraftpermission level" is executed.
-     * The "level" parameter acts as a fallback if the user doesn't have the permission, but is an admin/moderator.
+     * The "level" parameter acts as an override, so setting this to 0 would mean the whole annotation is redundant.
      */
     @Command({"minecraftpermission", "level"})
     @RequiresMinecraftPermission(value = "admiral:test", level = 2)
     public void minecraftPermissionLevel() {
         System.out.println("This command can only be executed by players with the Minecraft permission 'admiral:test' or permission level 2");
     }
+
+    /*
+     * Is executed when the command "/example fabricpermission" is executed.
+     * Uses fabric-permission-api-v1 with a default fallback.
+     * Unlike @RequiresMinecraftPermission this is an actual fallback and not an override.
+     * Note that this can only be used if fabric-permission-api-v1 is actually present!
+     */
+    @Command("fabricpermission")
+    @RequiresFabricPermission(value = "admiral:test", level = 0)
+    public void fabricPermission() {
+        System.out.println("This command can be executed by everyone, unless a permission mod denies 'admiral:test'");
+    }
 }
 ```
+
+Permission annotations can't be stacked and a permission annotation on a method takes precedence over class level ones.
 
 ## Setup
 

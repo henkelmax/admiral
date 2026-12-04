@@ -8,18 +8,16 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.impl.permissions.Permission;
-import de.maxhenkel.admiral.impl.permissions.PermissionHandler;
 
 import javax.annotation.Nullable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public class AdmiralMethod<S, C> {
 
@@ -27,20 +25,20 @@ public class AdmiralMethod<S, C> {
     private final Method method;
     private List<MethodParameter<S, C, ?, ?>> parameters;
     private List<Command> commands;
-    private List<Permission> requiredPermissions;
+    @Nullable
+    private Permission permission;
 
     public AdmiralMethod(AdmiralClass<S, C> admiralClass, Method method) {
         this.admiralClass = admiralClass;
         this.method = method;
         this.parameters = new ArrayList<>();
-        this.commands = new ArrayList<>();
-        this.requiredPermissions = new ArrayList<>();
+        this.commands = Arrays.asList(method.getDeclaredAnnotationsByType(Command.class));
+        Permission methodPermission = getAdmiral().getPermissionHandler().getPermission(method);
+        this.permission = methodPermission != null ? methodPermission : admiralClass.getPermission();
     }
 
     public List<WrappedArgumentBuilder<S>> register() {
         parameters = collectParameters();
-        commands = Arrays.asList(method.getDeclaredAnnotationsByType(Command.class));
-        requiredPermissions = getAdmiral().getPermissionHandler().getPermissions(method);
 
         List<WrappedArgumentBuilder<S>> nodes = new ArrayList<>();
 
@@ -63,7 +61,7 @@ public class AdmiralMethod<S, C> {
             if (last != null) {
                 argument.then(last);
             }
-            permission(null, argument);
+            requireArgumentPermission(argument);
             if (lastParameter == null || lastParameter.isOptional()) {
                 execute(argument);
             }
@@ -77,7 +75,7 @@ public class AdmiralMethod<S, C> {
             if (last != null) {
                 literal.then(last);
             }
-            permission(path, literal);
+            requireLiteralPermission(path, literal);
             if ((lastParameter == null || lastParameter.isOptional()) && firstPass) {
                 execute(literal);
             }
@@ -103,33 +101,30 @@ public class AdmiralMethod<S, C> {
         builder.executes(this::onExecute);
     }
 
-    private void permission(@Nullable List<String> path, ArgumentBuilder<S, ?> builder) {
-        Predicate<Predicate<Permission>> methodCheck;
-        if (path == null) {
-            methodCheck = hasPermission -> hasAll(hasPermission, requiredPermissions);
-        } else {
-            List<List<Permission>> perms = getAllRequiredPermissions(path);
-            perms.add(requiredPermissions);
-            methodCheck = hasPermission -> perms.stream().anyMatch(permissions -> hasAll(hasPermission, permissions));
-        }
-        List<Permission> classPermissions = admiralClass.getRequiredPermissions();
-        if (classPermissions.isEmpty() && requiredPermissions.isEmpty()) {
+    private void requireArgumentPermission(ArgumentBuilder<S, ?> argument) {
+        if (permission == null) {
             return;
         }
-        builder.requires(getAdmiral().getPermissionHandler().createRequirement(hasPermission -> hasAll(hasPermission, classPermissions) && methodCheck.test(hasPermission)));
+        argument.requires(getAdmiral().getPermissionHandler().createRequirement(Collections.singletonList(permission)));
     }
 
-    private static boolean hasAll(Predicate<Permission> hasPermission, List<Permission> permissions) {
-        return permissions.stream().allMatch(hasPermission);
-    }
-
-    private List<List<Permission>> getAllRequiredPermissions(List<String> path) {
-        return admiralClass.getPermissions().computeIfAbsent(String.join("/", path), k -> new ArrayList<>());
+    /**
+     * Brigadier merges the literals of all methods with the same path and only keeps the requirement of the first one.
+     * The literal therefore has to let through everyone that can execute any of these methods.
+     */
+    private void requireLiteralPermission(List<String> path, LiteralArgumentBuilder<S> literal) {
+        List<Permission> permissions = new ArrayList<>();
+        for (AdmiralMethod<S, C> method : admiralClass.getMethodsWithPath(path)) {
+            if (method.permission == null) {
+                return;
+            }
+            permissions.add(method.permission);
+        }
+        literal.requires(getAdmiral().getPermissionHandler().createRequirement(permissions));
     }
 
     private int onExecute(CommandContext<S> context) throws CommandSyntaxException {
-        PermissionHandler<S> permissionHandler = getAdmiral().getPermissionHandler();
-        if (!Stream.concat(admiralClass.getRequiredPermissions().stream(), requiredPermissions.stream()).allMatch(p -> permissionHandler.canExecute(context.getSource(), p))) {
+        if (permission != null && !getAdmiral().getPermissionHandler().hasSourcePermission(context.getSource(), permission)) {
             StringReader input = new StringReader(context.getInput());
             input.setCursor(input.getTotalLength());
             throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().createWithContext(input);
@@ -182,7 +177,7 @@ public class AdmiralMethod<S, C> {
         return parameters;
     }
 
-    private List<List<String>> getPaths() {
+    public List<List<String>> getPaths() {
         return commands.stream().map(command -> new ArrayList<>(Arrays.asList(command.value()))).collect(Collectors.toList());
     }
 

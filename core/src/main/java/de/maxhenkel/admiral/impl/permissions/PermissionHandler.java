@@ -20,9 +20,19 @@ public class PermissionHandler<S> {
         this.permissionManager = permissionManager;
     }
 
-    public List<Permission> getPermissions(AnnotatedElement element) {
+    @Nullable
+    public Permission getPermission(AnnotatedElement element) {
+        List<Permission> permissions = getPermissions(element);
+        if (permissions.size() > 1) {
+            throw new IllegalStateException(String.format("%s has more than one permission", element));
+        }
+        return permissions.isEmpty() ? null : permissions.get(0);
+    }
+
+    protected List<Permission> getPermissions(AnnotatedElement element) {
         List<Permission> permissions = new ArrayList<>();
-        for (RequiresPermission requiredPermission : element.getDeclaredAnnotationsByType(RequiresPermission.class)) {
+        RequiresPermission requiredPermission = element.getDeclaredAnnotation(RequiresPermission.class);
+        if (requiredPermission != null) {
             permissions.add(new PermissionNode(requiredPermission.value()));
         }
         RequiresPermissionLevel requiredPermissionLevel = element.getDeclaredAnnotation(RequiresPermissionLevel.class);
@@ -32,18 +42,15 @@ public class PermissionHandler<S> {
         return permissions;
     }
 
-    public Predicate<S> createRequirement(Predicate<Predicate<Permission>> permissionCheck) {
-        return source -> permissionCheck.test(permission -> hasSourcePermission(source, permission));
-    }
-
     /**
-     * Overridden by MinecraftPermissionHandler to handle permission nodes, as they cant be checked in advance.
+     * @param permissions the permissions of all commands sharing the node
+     * @return a requirement that passes if the source has any of the permissions
      */
-    public boolean canExecute(S source, Permission permission) {
-        return true;
+    public Predicate<S> createRequirement(List<Permission> permissions) {
+        return source -> permissions.stream().anyMatch(permission -> hasSourcePermission(source, permission));
     }
 
-    protected boolean hasSourcePermission(S source, Permission permission) {
+    public boolean hasSourcePermission(S source, Permission permission) {
         if (permission instanceof PermissionNode) {
             return permissionManager == null || permissionManager.hasPermission(source, ((PermissionNode) permission).getPermission());
         }

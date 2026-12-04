@@ -4,11 +4,14 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.maxhenkel.admiral.TestUtils;
 import de.maxhenkel.admiral.annotations.Command;
 import de.maxhenkel.admiral.annotations.RequiresPermission;
+import de.maxhenkel.admiral.annotations.RequiresPermissionLevel;
 import de.maxhenkel.admiral.permissions.PermissionManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
+
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
@@ -31,9 +34,7 @@ public class PermissionTest {
 
             staticMock.verify(PermissionCommands::permissionAnnotation, times(1));
 
-            assertEquals(2, permissionCaptor.getAllValues().size());
-            assertEquals("parent", permissionCaptor.getAllValues().get(0));
-            assertEquals("test", permissionCaptor.getAllValues().get(1));
+            assertEquals(Arrays.asList("test", "test"), permissionCaptor.getAllValues());
         }
     }
 
@@ -51,10 +52,8 @@ public class PermissionTest {
             TestUtils.executeCommand("no_permission_annotation", PermissionCommands.class, permissionManager);
 
             staticMock.verify(PermissionCommands::noPermissionAnnotation, times(1));
-            verify(permissionManager, times(1)).hasPermission(any(), any());
 
-            assertEquals("parent", permissionCaptor.getValue());
-            assertEquals(1, permissionCaptor.getAllValues().size());
+            assertEquals(Arrays.asList("parent", "parent"), permissionCaptor.getAllValues());
         }
     }
 
@@ -83,6 +82,12 @@ public class PermissionTest {
         }
     }
 
+    @Test
+    @DisplayName("Multiple permissions")
+    public void multiplePermissions() {
+        assertThrowsExactly(IllegalStateException.class, () -> TestUtils.executeCommand("multiple_permissions", MultiplePermissionCommands.class));
+    }
+
     private static class TestPermissionManager implements PermissionManager<TestUtils.Source> {
         @Override
         public boolean hasPermission(TestUtils.Source source, String permission) {
@@ -100,6 +105,15 @@ public class PermissionTest {
 
         @Command("no_permission_annotation")
         public static int noPermissionAnnotation() {
+            return 1;
+        }
+    }
+
+    private static class MultiplePermissionCommands {
+        @RequiresPermission("test")
+        @RequiresPermissionLevel(1)
+        @Command("multiple_permissions")
+        public static int multiplePermissions() {
             return 1;
         }
     }

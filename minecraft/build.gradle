@@ -29,6 +29,7 @@ repositories {
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     compileOnly "net.fabricmc:fabric-loader:${loader_version}"
+    compileOnly(fabricApi.module('fabric-permission-api-v1', fabric_api_version))
 
     shadow project(':core')
 

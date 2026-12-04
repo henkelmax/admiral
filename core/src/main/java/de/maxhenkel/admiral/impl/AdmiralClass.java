@@ -17,13 +17,14 @@ public class AdmiralClass<S, C> {
     private final Class<?> clazz;
     private Object instance;
     private List<Command> commands;
-    private List<Permission> requiredPermissions;
-    private Map<String, List<List<Permission>>> permissions;
+    @Nullable
+    private Permission permission;
+    private List<AdmiralMethod<S, C>> methods;
 
     public AdmiralClass(AdmiralImpl<S, C> admiral, Class<?> clazz) {
         this.admiral = admiral;
         this.clazz = clazz;
-        this.permissions = new LinkedHashMap<>();
+        this.methods = new ArrayList<>();
     }
 
     public void register() {
@@ -38,20 +39,20 @@ public class AdmiralClass<S, C> {
             throw new IllegalStateException(String.format("Class %s does not have a no-arguments constructor", clazz.getSimpleName()), e);
         }
         commands = Arrays.asList(clazz.getDeclaredAnnotationsByType(Command.class));
-        requiredPermissions = admiral.getPermissionHandler().getPermissions(clazz);
+        permission = admiral.getPermissionHandler().getPermission(clazz);
 
         HashSet<Method> allMethods = new HashSet<>(Arrays.asList(clazz.getDeclaredMethods()));
         allMethods.addAll(Arrays.asList(clazz.getMethods()));
 
-        int registeredMethods = 0;
         for (Method method : allMethods) {
             method.setAccessible(true);
             if (method.getDeclaredAnnotationsByType(Command.class).length == 0) {
                 continue;
             }
-            registeredMethods++;
+            methods.add(new AdmiralMethod<>(this, method));
+        }
 
-            AdmiralMethod<S, C> admiralMethod = new AdmiralMethod<>(this, method);
+        for (AdmiralMethod<S, C> admiralMethod : methods) {
             List<AdmiralMethod.WrappedArgumentBuilder<S>> nodes = admiralMethod.register();
 
             List<List<String>> classPaths = getPaths();
@@ -93,7 +94,7 @@ public class AdmiralClass<S, C> {
             }
         }
 
-        if (commands.isEmpty() && registeredMethods == 0) {
+        if (commands.isEmpty() && methods.isEmpty()) {
             throw new IllegalStateException(String.format("Class %s does not contain any commands", clazz.getSimpleName()));
         }
 
@@ -104,12 +105,13 @@ public class AdmiralClass<S, C> {
         return admiral;
     }
 
-    public Map<String, List<List<Permission>>> getPermissions() {
-        return permissions;
+    public List<AdmiralMethod<S, C>> getMethodsWithPath(List<String> path) {
+        return methods.stream().filter(method -> method.getPaths().contains(path)).collect(Collectors.toList());
     }
 
-    public List<Permission> getRequiredPermissions() {
-        return requiredPermissions;
+    @Nullable
+    public Permission getPermission() {
+        return permission;
     }
 
     @Nullable
