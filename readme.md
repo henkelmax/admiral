@@ -128,6 +128,16 @@ public class MyCommands {
     public void minecraftPermission() {
         System.out.println("This command can only be executed by players with the Minecraft permission 'admiral:test'");
     }
+
+    /*
+     * Is executed when the command "/example minecraftpermission level" is executed.
+     * The "level" parameter acts as a fallback if the user doesn't have the permission, but is an admin/moderator.
+     */
+    @Command({"minecraftpermission", "level"})
+    @RequiresMinecraftPermission(value = "admiral:test", level = 2)
+    public void minecraftPermissionLevel() {
+        System.out.println("This command can only be executed by players with the Minecraft permission 'admiral:test' or permission level 2");
+    }
 }
 ```
 
