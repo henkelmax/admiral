@@ -98,6 +98,36 @@ public class PermissionLevelTest {
         }
     }
 
+    @Test
+    @DisplayName("Shared path prefix permission")
+    public void sharedPathPrefixPermission() throws CommandSyntaxException {
+        try (MockedStatic<SharedPathPrefixCommands> staticMock = mockStatic(SharedPathPrefixCommands.class)) {
+            TestUtils.executeCommand("command info", SharedPathPrefixCommands.class, 0);
+            staticMock.verify(SharedPathPrefixCommands::info, times(1));
+
+            assertThrowsExactly(CommandSyntaxException.class, () -> TestUtils.executeCommand("command admin", SharedPathPrefixCommands.class, 0));
+            staticMock.verify(SharedPathPrefixCommands::admin, never());
+
+            TestUtils.executeCommand("command admin", SharedPathPrefixCommands.class, 2);
+            staticMock.verify(SharedPathPrefixCommands::admin, times(1));
+        }
+    }
+
+    @Test
+    @DisplayName("Shared argument permission")
+    public void sharedArgumentPermission() throws CommandSyntaxException {
+        try (MockedStatic<SharedArgumentCommands> staticMock = mockStatic(SharedArgumentCommands.class)) {
+            TestUtils.executeCommand("command 1 2", SharedArgumentCommands.class, 0);
+            staticMock.verify(() -> SharedArgumentCommands.unrestricted(1, 2), times(1));
+
+            assertThrowsExactly(CommandSyntaxException.class, () -> TestUtils.executeCommand("command 1", SharedArgumentCommands.class, 0));
+            staticMock.verify(() -> SharedArgumentCommands.restricted(anyInt()), never());
+
+            TestUtils.executeCommand("command 1", SharedArgumentCommands.class, 2);
+            staticMock.verify(() -> SharedArgumentCommands.restricted(1), times(1));
+        }
+    }
+
     @RequiresPermissionLevel(1)
     private static class PermissionCommands {
         @RequiresPermissionLevel(2)
@@ -154,6 +184,32 @@ public class PermissionLevelTest {
     private static class ClassLiteralCommands {
         @Command
         public static int command() {
+            return 1;
+        }
+    }
+
+    private static class SharedPathPrefixCommands {
+        @Command({"command", "admin"})
+        @RequiresPermissionLevel(2)
+        public static int admin() {
+            return 1;
+        }
+
+        @Command({"command", "info"})
+        public static int info() {
+            return 1;
+        }
+    }
+
+    private static class SharedArgumentCommands {
+        @Command("command")
+        @RequiresPermissionLevel(2)
+        public static int restricted(@Name("value") int value) {
+            return 1;
+        }
+
+        @Command("command")
+        public static int unrestricted(@Name("value") int value, @Name("extra") int extra) {
             return 1;
         }
     }

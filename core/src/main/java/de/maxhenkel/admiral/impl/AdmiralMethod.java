@@ -14,7 +14,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
@@ -31,15 +30,13 @@ public class AdmiralMethod<S, C> {
     public AdmiralMethod(AdmiralClass<S, C> admiralClass, Method method) {
         this.admiralClass = admiralClass;
         this.method = method;
-        this.parameters = new ArrayList<>();
+        this.parameters = collectParameters();
         this.commands = Arrays.asList(method.getDeclaredAnnotationsByType(Command.class));
         Permission methodPermission = getAdmiral().getPermissionHandler().getPermission(method);
         this.permission = methodPermission != null ? methodPermission : admiralClass.getPermission();
     }
 
     public List<WrappedArgumentBuilder<S>> register() {
-        parameters = collectParameters();
-
         List<WrappedArgumentBuilder<S>> nodes = new ArrayList<>();
 
         for (List<String> path : getPaths()) {
@@ -49,19 +46,17 @@ public class AdmiralMethod<S, C> {
     }
 
     private WrappedArgumentBuilder<S> handleCommand(List<String> path) {
+        List<String> nodePath = getNodePath(path);
+        List<AdmiralParameter<S, C, ?, ?>> arguments = getArguments();
         ArgumentBuilder<S, ?> last = null;
         AdmiralParameter<S, C, ?, ?> lastParameter = null;
-        for (int i = parameters.size() - 1; i >= 0; i--) {
-            MethodParameter<S, C, ?, ?> methodParameter = parameters.get(i);
-            if (methodParameter.getAdmiralParameter() == null) {
-                continue;
-            }
-            AdmiralParameter<S, C, ?, ?> admiralParameter = methodParameter.getAdmiralParameter();
+        for (int i = arguments.size() - 1; i >= 0; i--) {
+            AdmiralParameter<S, C, ?, ?> admiralParameter = arguments.get(i);
             RequiredArgumentBuilder<S, ?> argument = admiralParameter.toArgument();
             if (last != null) {
                 argument.then(last);
             }
-            requireArgumentPermission(argument);
+            requirePermission(nodePath.subList(0, path.size() + i + 1), argument);
             if (lastParameter == null || lastParameter.isOptional()) {
                 execute(argument);
             }
@@ -75,7 +70,7 @@ public class AdmiralMethod<S, C> {
             if (last != null) {
                 literal.then(last);
             }
-            requireLiteralPermission(path, literal);
+            requirePermission(nodePath.subList(0, i + 1), literal);
             if ((lastParameter == null || lastParameter.isOptional()) && firstPass) {
                 execute(literal);
             }
@@ -101,26 +96,21 @@ public class AdmiralMethod<S, C> {
         builder.executes(this::onExecute);
     }
 
-    private void requireArgumentPermission(ArgumentBuilder<S, ?> argument) {
-        if (permission == null) {
-            return;
-        }
-        argument.requires(getAdmiral().getPermissionHandler().createRequirement(Collections.singletonList(permission)));
-    }
-
     /**
-     * Brigadier merges the literals of all methods with the same path and only keeps the requirement of the first one.
-     * The literal therefore has to let through everyone that can execute any of these methods.
+     * Brigadier merges nodes with the same name and parent and only keeps the requirement of the first one.
+     * The node therefore has to let through everyone that can execute any of the methods sharing it.
+     *
+     * @param nodePath the names of this node and its parents, starting below the class literals
      */
-    private void requireLiteralPermission(List<String> path, LiteralArgumentBuilder<S> literal) {
+    private void requirePermission(List<String> nodePath, ArgumentBuilder<S, ?> node) {
         List<Permission> permissions = new ArrayList<>();
-        for (AdmiralMethod<S, C> method : admiralClass.getMethodsWithPath(path)) {
+        for (AdmiralMethod<S, C> method : admiralClass.getMethodsSharingNode(nodePath)) {
             if (method.permission == null) {
                 return;
             }
             permissions.add(method.permission);
         }
-        literal.requires(getAdmiral().getPermissionHandler().createRequirement(permissions));
+        node.requires(getAdmiral().getPermissionHandler().createRequirement(permissions));
     }
 
     private int onExecute(CommandContext<S> context) throws CommandSyntaxException {
@@ -179,6 +169,31 @@ public class AdmiralMethod<S, C> {
 
     public List<List<String>> getPaths() {
         return commands.stream().map(command -> new ArrayList<>(Arrays.asList(command.value()))).collect(Collectors.toList());
+    }
+
+    /**
+     * @return the names of all nodes of each command, which are the literals of the path followed by the arguments
+     */
+    public List<List<String>> getNodePaths() {
+        return getPaths().stream().map(this::getNodePath).collect(Collectors.toList());
+    }
+
+    private List<String> getNodePath(List<String> path) {
+        List<String> nodePath = new ArrayList<>(path);
+        for (AdmiralParameter<S, C, ?, ?> argument : getArguments()) {
+            nodePath.add(argument.getName());
+        }
+        return nodePath;
+    }
+
+    private List<AdmiralParameter<S, C, ?, ?>> getArguments() {
+        List<AdmiralParameter<S, C, ?, ?>> arguments = new ArrayList<>();
+        for (MethodParameter<S, C, ?, ?> parameter : parameters) {
+            if (parameter.getAdmiralParameter() != null) {
+                arguments.add(parameter.getAdmiralParameter());
+            }
+        }
+        return arguments;
     }
 
     public AdmiralClass<S, C> getAdmiralClass() {

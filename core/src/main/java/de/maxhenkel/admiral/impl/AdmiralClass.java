@@ -105,8 +105,12 @@ public class AdmiralClass<S, C> {
         return admiral;
     }
 
-    public List<AdmiralMethod<S, C>> getMethodsWithPath(List<String> path) {
-        return methods.stream().filter(method -> method.getPaths().contains(path)).collect(Collectors.toList());
+    public List<AdmiralMethod<S, C>> getMethodsSharingNode(List<String> nodePath) {
+        return methods.stream().filter(method -> method.getNodePaths().stream().anyMatch(methodNodePath -> startsWith(methodNodePath, nodePath))).collect(Collectors.toList());
+    }
+
+    private static boolean startsWith(List<String> path, List<String> prefix) {
+        return path.size() >= prefix.size() && path.subList(0, prefix.size()).equals(prefix);
     }
 
     @Nullable
